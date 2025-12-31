@@ -1,0 +1,397 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Navy + Cool Grey + White Theme - LIGHT MODE */
+    --background: 210 20% 98%;
+    --foreground: 220 40% 13%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 40% 13%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 40% 13%;
+
+    /* Navy Primary */
+    --primary: 220 60% 20%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Cool Grey Secondary */
+    --secondary: 215 20% 93%;
+    --secondary-foreground: 220 40% 13%;
+
+    --muted: 215 20% 93%;
+    --muted-foreground: 215 15% 50%;
+
+    /* Accent - Subtle blue */
+    --accent: 210 80% 55%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 215 20% 88%;
+    --input: 215 20% 88%;
+    --ring: 220 60% 25%;
+
+    --radius: 0.625rem;
+
+    /* Navy Theme - Sidebar tokens - LIGHT MODE */
+    --doc-sidebar: 0 0% 100%;
+    --doc-sidebar-foreground: 220 40% 13%;
+    --doc-sidebar-muted: 215 20% 95%;
+    --doc-sidebar-accent: 220 60% 25%;
+    
+    --doc-highlight: 45 100% 51%;
+    --doc-highlight-soft: 45 100% 94%;
+    
+    --doc-viewer: 0 0% 100%;
+    --doc-viewer-border: 215 20% 90%;
+    
+    /* Navy Chat Theme - Light Mode */
+    --chat-panel: 0 0% 100%;
+    --chat-border: 215 20% 88%;
+    --chat-header: 220 55% 18%;
+    --chat-header-foreground: 0 0% 100%;
+    --chat-header-hover: 220 55% 25%;
+    --chat-header-accent: 215 30% 90%;
+    --chat-messages: 210 20% 98%;
+    --chat-primary: 220 55% 20%;
+    --chat-primary-foreground: 0 0% 100%;
+    --chat-primary-hover: 220 55% 28%;
+    --chat-icon-bg: 215 25% 93%;
+    --chat-icon: 220 55% 25%;
+    --chat-title: 220 40% 15%;
+    --chat-subtitle: 215 15% 50%;
+    --chat-suggestion: 0 0% 100%;
+    --chat-suggestion-hover: 215 25% 96%;
+    --chat-suggestion-text: 220 35% 20%;
+    --chat-suggestion-border: 215 20% 90%;
+    --chat-user-bubble: 220 55% 20%;
+    --chat-user-text: 0 0% 100%;
+    --chat-assistant-bubble: 215 20% 97%;
+    --chat-assistant-text: 220 35% 18%;
+    --chat-assistant-border: 215 20% 90%;
+    --chat-divider: 215 20% 90%;
+    --chat-link: 210 80% 45%;
+    --chat-link-hover: 210 80% 35%;
+    --chat-page-tag: 215 25% 93%;
+    --chat-page-tag-text: 220 50% 30%;
+    --chat-page-tag-hover: 215 25% 88%;
+    --chat-loading: 215 20% 60%;
+    --chat-input-area: 0 0% 100%;
+    --chat-input: 0 0% 100%;
+    --chat-input-border: 215 20% 88%;
+    --chat-input-focus: 220 60% 30%;
+    --chat-input-text: 220 40% 13%;
+    --chat-send: 220 55% 20%;
+    --chat-send-foreground: 0 0% 100%;
+    --chat-send-hover: 220 55% 28%;
+    --chat-hover: 215 20% 93%;
+    
+    --chat-bg: 0 0% 100%;
+    --chat-user: 220 50% 95%;
+    --chat-assistant: 215 20% 96%;
+    
+    /* Navy colors for components */
+    --navy-50: 215 30% 97%;
+    --navy-100: 215 25% 93%;
+    --navy-200: 215 20% 88%;
+    --navy-300: 215 18% 75%;
+    --navy-400: 215 15% 55%;
+    --navy-500: 220 20% 40%;
+    --navy-600: 220 35% 28%;
+    --navy-700: 220 45% 20%;
+    --navy-800: 220 55% 15%;
+    --navy-900: 220 60% 10%;
+    
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 hsl(220 40% 13% / 0.05);
+    --shadow-md: 0 4px 6px -1px hsl(220 40% 13% / 0.08), 0 2px 4px -2px hsl(220 40% 13% / 0.06);
+    --shadow-lg: 0 10px 15px -3px hsl(220 40% 13% / 0.08), 0 4px 6px -4px hsl(220 40% 13% / 0.06);
+    --shadow-xl: 0 20px 25px -5px hsl(220 40% 13% / 0.08), 0 8px 10px -6px hsl(220 40% 13% / 0.06);
+    
+    /* Animations */
+    --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-slow: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 220 40% 13%;
+    --sidebar-primary: 220 55% 20%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 215 20% 93%;
+    --sidebar-accent-foreground: 220 40% 13%;
+    --sidebar-border: 215 20% 88%;
+    --sidebar-ring: 220 60% 25%;
+  }
+
+  .dark {
+    /* Navy + Cool Grey Theme - DARK MODE */
+    --background: 220 50% 8%;
+    --foreground: 215 20% 95%;
+
+    --card: 220 45% 12%;
+    --card-foreground: 215 20% 95%;
+
+    --popover: 220 45% 12%;
+    --popover-foreground: 215 20% 95%;
+
+    /* Navy Primary - Dark */
+    --primary: 210 70% 55%;
+    --primary-foreground: 220 50% 8%;
+
+    /* Cool Grey Secondary - Dark */
+    --secondary: 220 30% 18%;
+    --secondary-foreground: 215 20% 95%;
+
+    --muted: 220 30% 18%;
+    --muted-foreground: 215 15% 60%;
+
+    --accent: 210 80% 55%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 62% 35%;
+    --destructive-foreground: 215 20% 95%;
+
+    --border: 220 30% 22%;
+    --input: 220 30% 22%;
+    --ring: 210 70% 55%;
+
+    /* Navy Theme - Sidebar tokens - DARK MODE */
+    --doc-sidebar: 220 50% 10%;
+    --doc-sidebar-foreground: 215 20% 95%;
+    --doc-sidebar-muted: 220 35% 15%;
+    --doc-sidebar-accent: 210 70% 50%;
+    
+    --doc-viewer: 220 45% 12%;
+    --doc-viewer-border: 220 30% 20%;
+    
+    /* Navy Chat Theme - Dark Mode */
+    --chat-panel: 220 45% 12%;
+    --chat-border: 220 30% 22%;
+    --chat-header: 220 50% 15%;
+    --chat-header-foreground: 215 20% 98%;
+    --chat-header-hover: 220 45% 20%;
+    --chat-header-accent: 220 35% 25%;
+    --chat-messages: 220 50% 9%;
+    --chat-primary: 210 70% 50%;
+    --chat-primary-foreground: 0 0% 100%;
+    --chat-primary-hover: 210 70% 55%;
+    --chat-icon-bg: 220 35% 18%;
+    --chat-icon: 210 60% 60%;
+    --chat-title: 215 20% 95%;
+    --chat-subtitle: 215 15% 60%;
+    --chat-suggestion: 220 35% 15%;
+    --chat-suggestion-hover: 220 35% 18%;
+    --chat-suggestion-text: 215 18% 85%;
+    --chat-suggestion-border: 220 30% 22%;
+    --chat-user-bubble: 210 60% 35%;
+    --chat-user-text: 0 0% 100%;
+    --chat-assistant-bubble: 220 35% 15%;
+    --chat-assistant-text: 215 18% 90%;
+    --chat-assistant-border: 220 30% 22%;
+    --chat-divider: 220 30% 22%;
+    --chat-link: 210 70% 55%;
+    --chat-link-hover: 210 70% 65%;
+    --chat-page-tag: 220 35% 20%;
+    --chat-page-tag-text: 210 60% 65%;
+    --chat-page-tag-hover: 220 35% 25%;
+    --chat-loading: 215 20% 50%;
+    --chat-input-area: 220 45% 12%;
+    --chat-input: 220 35% 15%;
+    --chat-input-border: 220 30% 25%;
+    --chat-input-focus: 210 70% 50%;
+    --chat-input-text: 215 20% 95%;
+    --chat-send: 210 60% 40%;
+    --chat-send-foreground: 0 0% 100%;
+    --chat-send-hover: 210 60% 50%;
+    --chat-hover: 220 35% 18%;
+    
+    --chat-bg: 220 45% 12%;
+    --chat-user: 210 50% 25%;
+    --chat-assistant: 220 35% 15%;
+
+    /* Navy colors for components - Dark */
+    --navy-50: 220 30% 18%;
+    --navy-100: 220 32% 20%;
+    --navy-200: 220 30% 25%;
+    --navy-300: 220 25% 35%;
+    --navy-400: 215 20% 50%;
+    --navy-500: 215 18% 60%;
+    --navy-600: 215 15% 70%;
+    --navy-700: 215 18% 80%;
+    --navy-800: 215 20% 90%;
+    --navy-900: 215 25% 95%;
+
+    --sidebar-background: 220 50% 10%;
+    --sidebar-foreground: 215 20% 95%;
+    --sidebar-primary: 210 70% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 35% 18%;
+    --sidebar-accent-foreground: 215 20% 95%;
+    --sidebar-border: 220 30% 20%;
+    --sidebar-ring: 210 70% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+  
+  code, pre {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+@layer components {
+  .doc-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  
+  .doc-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  
+  .doc-scrollbar::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 3px;
+  }
+  
+  .doc-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
+  
+  .highlight-keyword {
+    background-color: hsl(var(--doc-highlight-soft));
+    color: hsl(var(--foreground));
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.25rem;
+    box-shadow: 0 0 0 2px hsl(var(--doc-highlight) / 0.3);
+  }
+  
+  .toc-item {
+    @apply transition-all duration-200 ease-out;
+  }
+  
+  .toc-item:hover {
+    @apply translate-x-1;
+  }
+  
+  .chat-message-enter {
+    animation: slideUp 0.3s ease-out;
+  }
+  
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  @keyframes pulse-ring {
+    0% {
+      box-shadow: 0 0 0 0 hsl(var(--primary) / 0.4);
+    }
+    70% {
+      box-shadow: 0 0 0 10px hsl(var(--primary) / 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 hsl(var(--primary) / 0);
+    }
+  }
+  
+  .chat-button-pulse {
+    animation: pulse-ring 2s infinite;
+  }
+  
+  /* Loading dots animation */
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: hsl(var(--chat-loading));
+  }
+  
+  .bounce {
+    animation: bounce 1.4s infinite ease-in-out both;
+  }
+  
+  .delay-0 {
+    animation-delay: -0.32s;
+  }
+  
+  .delay-150 {
+    animation-delay: -0.16s;
+  }
+  
+  .delay-300 {
+    animation-delay: 0s;
+  }
+  
+  @keyframes bounce {
+    0%, 80%, 100% {
+      transform: scale(0);
+      opacity: 0.5;
+    }
+    40% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  
+  /* Chat content formatting */
+  .chat-content {
+    text-align: left;
+    word-spacing: 0.05em;
+  }
+  
+  .chat-content p,
+  .chat-content span {
+    margin-bottom: 0.5em;
+    line-height: 1.6;
+  }
+  
+  /* Chat history item colors */
+  .chat-history-item {
+    color: hsl(var(--foreground));
+  }
+}
+
+@layer utilities {
+  .glass-effect {
+    background: hsl(var(--card) / 0.8);
+    backdrop-filter: blur(12px);
+  }
+  
+  .shadow-navy {
+    box-shadow: var(--shadow-md);
+  }
+  
+  .shadow-doc-sm {
+    box-shadow: var(--shadow-sm);
+  }
+  
+  .shadow-chat {
+    box-shadow: var(--shadow-lg);
+  }
+  
+  .shadow-chat-panel {
+    box-shadow: var(--shadow-xl);
+  }
+}
