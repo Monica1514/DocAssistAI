@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { PDFDocument, TOCItem, SearchResult, ChatMessage } from '@/types/pdf';
 
 const DEFAULT_PDF_URL = '/documents/default.pdf';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3003';
 
 interface PDFContextType {
   document: PDFDocument | null;
@@ -33,6 +34,13 @@ interface PDFContextType {
   refreshDocument: () => void;
   activeFileUri: string | null;
   setActiveFileUri: (uri: string | null) => void;
+  
+  // NEW: Upload functionality
+  uploadPDF: (file: File) => Promise<void>;
+  deleteUserPDF: () => Promise<void>;
+  isUploading: boolean;
+  userPdfInfo: { fileName: string; expiresAt: string } | null;
+  isUserPdfActive: boolean;
 }
 
 const PDFContext = createContext<PDFContextType | undefined>(undefined);
@@ -41,10 +49,7 @@ export function PDFProvider({ children }: { children: React.ReactNode }) {
   const [document, setDocument] = useState<PDFDocument | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-
-  // DEFAULT ZOOM FIXED TO 80%
   const [zoom, setZoom] = useState(80);
-
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [toc, setToc] = useState<TOCItem[]>([]);
@@ -53,6 +58,11 @@ export function PDFProvider({ children }: { children: React.ReactNode }) {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [activeFileUri, setActiveFileUri] = useState<string | null>(null);
+  
+  // NEW: Upload state
+  const [isUploading, setIsUploading] = useState(false);
+  const [userPdfInfo, setUserPdfInfo] = useState<{ fileName: string; expiresAt: string } | null>(null);
+  const [isUserPdfActive, setIsUserPdfActive] = useState(false);
 
   // Load default PDF on mount
   useEffect(() => {
@@ -75,6 +85,130 @@ export function PDFProvider({ children }: { children: React.ReactNode }) {
       }
     };
     loadDefaultPDF();
+  }, []);
+
+  // Check active PDF info on mount and periodically
+  useEffect(() => {
+    const checkActivePDF = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/active-pdf`);
+        if (response.ok) {
+          const data = await response.json();
+          setActiveFileUri(data.fileUri);
+          setIsUserPdfActive(data.type === 'user');
+          
+          if (data.type === 'user') {
+            setUserPdfInfo({
+              fileName: data.fileName,
+              expiresAt: data.expiresAt,
+            });
+          } else {
+            setUserPdfInfo(null);
+          }
+        }
+      } catch (error) {
+        console.error('Error checking active PDF:', error);
+      }
+    };
+
+    checkActivePDF();
+    
+    // Check every minute
+    const interval = setInterval(checkActivePDF, 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // NEW: Upload PDF function
+  const uploadPDF = useCallback(async (file: File) => {
+    setIsUploading(true);
+    
+    try {
+      const formData = new FormData();
+      formData.append('pdf', file);
+
+      const response = await fetch(`${API_BASE_URL}/upload-pdf`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Upload failed');
+      }
+
+      const data = await response.json();
+
+      // Update document state with uploaded file
+      setDocument({
+        id: crypto.randomUUID(),
+        name: file.name,
+        file,
+        numPages: 0,
+        toc: [],
+      });
+
+      // Update active file URI
+      setActiveFileUri(data.fileUri);
+      setIsUserPdfActive(true);
+      setUserPdfInfo({
+        fileName: data.fileName,
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+      });
+
+      // Reset chat when new PDF is uploaded
+      setChatMessages([]);
+      setCurrentPage(1);
+      setSearchQuery('');
+      setSearchResults([]);
+
+      console.log('✅ PDF uploaded successfully:', data);
+    } catch (error) {
+      console.error('❌ Upload error:', error);
+      throw error;
+    } finally {
+      setIsUploading(false);
+    }
+  }, []);
+
+  // NEW: Delete user PDF function
+  const deleteUserPDF = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/delete-user-pdf`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete PDF');
+      }
+
+      // Reload default PDF
+      const defaultResponse = await fetch(DEFAULT_PDF_URL);
+      if (defaultResponse.ok) {
+        const blob = await defaultResponse.blob();
+        const file = new File([blob], 'default.pdf', { type: 'application/pdf' });
+        setDocument({
+          id: 'default',
+          name: 'default.pdf',
+          file,
+          numPages: 0,
+          toc: [],
+        });
+      }
+
+      setIsUserPdfActive(false);
+      setUserPdfInfo(null);
+      
+      // Reset state
+      setChatMessages([]);
+      setCurrentPage(1);
+      setSearchQuery('');
+      setSearchResults([]);
+
+      console.log('✅ User PDF deleted, switched to default');
+    } catch (error) {
+      console.error('❌ Delete error:', error);
+      throw error;
+    }
   }, []);
 
   const addChatMessage = useCallback((message: Omit<ChatMessage, 'id' | 'timestamp'>) => {
@@ -106,20 +240,15 @@ export function PDFProvider({ children }: { children: React.ReactNode }) {
 
   const refreshDocument = useCallback(() => {
     if (document) {
-      // Reset state and reload the document
       setCurrentPage(1);
-
-      // RESET ZOOM ALSO TO 80% INSTEAD OF 100%
       setZoom(80);
-
       setSearchQuery('');
       setSearchResults([]);
       setChatMessages([]);
 
-      // Trigger re-render by creating a new document object with same file
       setDocument({
         ...document,
-        id: crypto.randomUUID(), // New ID forces re-load
+        id: crypto.randomUUID(),
       });
     }
   }, [document]);
@@ -155,6 +284,13 @@ export function PDFProvider({ children }: { children: React.ReactNode }) {
       refreshDocument,
       activeFileUri,
       setActiveFileUri,
+      
+      // NEW
+      uploadPDF,
+      deleteUserPDF,
+      isUploading,
+      userPdfInfo,
+      isUserPdfActive,
     }}>
       {children}
     </PDFContext.Provider>

@@ -3,6 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import multer from 'multer';
 import { fileURLToPath } from 'url';
 import { GoogleAIFileManager } from '@google/generative-ai/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -15,9 +16,41 @@ const PORT = process.env.PORT || 3003;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const DEFAULT_PDF_PATH = path.join(__dirname, '../public/documents/default.pdf');
 const STORAGE_FILE = path.join(__dirname, 'default-pdf-storage.json');
+const USER_STORAGE_FILE = path.join(__dirname, 'user-pdf-storage.json');
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
+
+// Create uploads directory if it doesn't exist
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
 
 // ============================================================================
-// SUPPORTED MODELS (Removed Gemini 2.5 Pro as requested)
+// MULTER CONFIGURATION FOR FILE UPLOADS
+// ============================================================================
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, UPLOADS_DIR);
+  },
+  filename: (req, file, cb) => {
+    const uniqueName = `${Date.now()}-${file.originalname}`;
+    cb(null, uniqueName);
+  }
+});
+
+const upload = multer({
+  storage,
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'application/pdf') {
+      cb(null, true);
+    } else {
+      cb(new Error('Only PDF files are allowed'));
+    }
+  },
+  limits: { fileSize: 50 * 1024 * 1024 } // 50MB limit
+});
+
+// ============================================================================
+// SUPPORTED MODELS
 // ============================================================================
 const MODEL_MAP = {
   'gemini-2.5-flash': 'gemini-2.5-flash',
@@ -29,7 +62,7 @@ const getModelName = (modelKey) => {
 };
 
 // ============================================================================
-// STORAGE: Only stores DEFAULT PDF info (no user uploads)
+// STORAGE: Default PDF and User PDF
 // ============================================================================
 const loadStorage = () => {
   try {
@@ -51,6 +84,26 @@ const saveStorage = (storage) => {
   }
 };
 
+const loadUserStorage = () => {
+  try {
+    if (fs.existsSync(USER_STORAGE_FILE)) {
+      const data = fs.readFileSync(USER_STORAGE_FILE, 'utf8');
+      return JSON.parse(data);
+    }
+  } catch (error) {
+    console.error('❌ Error loading user storage:', error);
+  }
+  return { fileUri: null, fileId: null, uploadedAt: null, localPath: null, originalName: null };
+};
+
+const saveUserStorage = (storage) => {
+  try {
+    fs.writeFileSync(USER_STORAGE_FILE, JSON.stringify(storage, null, 2));
+  } catch (error) {
+    console.error('❌ Error saving user storage:', error);
+  }
+};
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -64,7 +117,7 @@ const fileManager = new GoogleAIFileManager(GEMINI_API_KEY);
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 // ============================================================================
-// UPLOAD DEFAULT PDF TO GEMINI (Called on startup and every 48 hours)
+// UPLOAD DEFAULT PDF TO GEMINI
 // ============================================================================
 const uploadDefaultPDF = async () => {
   try {
@@ -75,13 +128,11 @@ const uploadDefaultPDF = async () => {
       return null;
     }
 
-    // Upload the default PDF
     const uploadResponse = await fileManager.uploadFile(DEFAULT_PDF_PATH, {
       mimeType: 'application/pdf',
       displayName: 'default.pdf',
     });
 
-    // Wait for file to be processed
     let file = uploadResponse.file;
     console.log('⏳ File uploaded, waiting for processing...');
     
@@ -95,7 +146,6 @@ const uploadDefaultPDF = async () => {
       throw new Error('File processing failed');
     }
 
-    // Save the new fileUri
     const storage = {
       fileUri: file.uri,
       fileId: file.name,
@@ -118,7 +168,7 @@ const uploadDefaultPDF = async () => {
 };
 
 // ============================================================================
-// DELETE OLD DEFAULT PDF FROM GEMINI (Before uploading new one)
+// DELETE OLD PDF FROM GEMINI
 // ============================================================================
 const deleteOldPDF = async (fileId) => {
   if (!fileId) return;
@@ -132,24 +182,83 @@ const deleteOldPDF = async (fileId) => {
 };
 
 // ============================================================================
+// DELETE USER PDF (Local + Gemini)
+// ============================================================================
+const deleteUserPDF = async () => {
+  const userStorage = loadUserStorage();
+  
+  if (!userStorage.fileUri) {
+    console.log('ℹ️  No user PDF to delete');
+    return;
+  }
+
+  console.log('\n🗑️  DELETING USER PDF');
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+
+  // Delete from Gemini
+  if (userStorage.fileId) {
+    await deleteOldPDF(userStorage.fileId);
+  }
+
+  // Delete local file
+  if (userStorage.localPath && fs.existsSync(userStorage.localPath)) {
+    try {
+      fs.unlinkSync(userStorage.localPath);
+      console.log('🗑️  Deleted local file:', userStorage.localPath);
+    } catch (error) {
+      console.error('❌ Error deleting local file:', error.message);
+    }
+  }
+
+  // Clear user storage
+  saveUserStorage({ 
+    fileUri: null, 
+    fileId: null, 
+    uploadedAt: null, 
+    localPath: null,
+    originalName: null 
+  });
+
+  console.log('✅ User PDF deleted successfully');
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+};
+
+// ============================================================================
 // REFRESH DEFAULT PDF (Delete old, upload new)
 // ============================================================================
 const refreshDefaultPDF = async () => {
   console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  console.log('🔄 48-HOUR REFRESH TRIGGERED');
+  console.log('🔄 48-HOUR DEFAULT PDF REFRESH TRIGGERED');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
   const storage = loadStorage();
 
-  // Delete old file from Gemini if it exists
   if (storage.fileId) {
     await deleteOldPDF(storage.fileId);
   }
 
-  // Upload new version
   await uploadDefaultPDF();
 
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+};
+
+// ============================================================================
+// CHECK USER PDF EXPIRY (Runs every hour)
+// ============================================================================
+const checkUserPDFExpiry = async () => {
+  const userStorage = loadUserStorage();
+  
+  if (!userStorage.uploadedAt) return;
+
+  const uploadTime = userStorage.uploadedAt;
+  const now = Date.now();
+  const hoursPassed = (now - uploadTime) / (1000 * 60 * 60);
+
+  // Delete after 48 hours
+  if (hoursPassed >= 48) {
+    console.log('\n⏰ User PDF has expired (48 hours passed)');
+    await deleteUserPDF();
+  }
 };
 
 // ============================================================================
@@ -162,17 +271,150 @@ const refreshDefaultPDF = async () => {
 })();
 
 // ============================================================================
-// CRON JOB: Refresh default PDF every 48 hours
+// CRON JOBS
 // ============================================================================
-// Runs at midnight every 2 days: "0 0 */2 * *"
+// Refresh default PDF every 48 hours (at midnight every 2 days)
 cron.schedule('0 0 */2 * *', () => {
   refreshDefaultPDF();
 });
 
-console.log('⏰ Cron job scheduled: Default PDF will refresh every 48 hours');
+// Check user PDF expiry every hour
+cron.schedule('0 * * * *', () => {
+  checkUserPDFExpiry();
+});
+
+console.log('⏰ Cron jobs scheduled:');
+console.log('   - Default PDF refresh: every 48 hours');
+console.log('   - User PDF expiry check: every hour\n');
 
 // ============================================================================
-// CHAT ENDPOINT: Always uses the current default PDF
+// UPLOAD USER PDF ENDPOINT
+// ============================================================================
+app.post('/upload-pdf', upload.single('pdf'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('📤 USER PDF UPLOAD REQUEST');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('📄 File:', req.file.originalname);
+    console.log('📦 Size:', (req.file.size / 1024 / 1024).toFixed(2), 'MB');
+
+    // Delete old user PDF if exists
+    const oldUserStorage = loadUserStorage();
+    if (oldUserStorage.fileUri) {
+      console.log('🗑️  Deleting previous user PDF...');
+      await deleteUserPDF();
+    }
+
+    // Upload to Gemini
+    console.log('⏳ Uploading to Gemini File API...');
+    const uploadResponse = await fileManager.uploadFile(req.file.path, {
+      mimeType: 'application/pdf',
+      displayName: req.file.originalname,
+    });
+
+    let file = uploadResponse.file;
+    console.log('⏳ Processing file...');
+    
+    while (file.state === 'PROCESSING') {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      file = await fileManager.getFile(file.name);
+    }
+
+    if (file.state === 'FAILED') {
+      throw new Error('File processing failed');
+    }
+
+    // Save user PDF info
+    const userStorage = {
+      fileUri: file.uri,
+      fileId: file.name,
+      uploadedAt: Date.now(),
+      localPath: req.file.path,
+      originalName: req.file.originalname,
+    };
+
+    saveUserStorage(userStorage);
+
+    console.log('✅ USER PDF UPLOADED SUCCESSFULLY!');
+    console.log('   📄 File URI:', userStorage.fileUri);
+    console.log('   🆔 File ID:', userStorage.fileId);
+    console.log('   ⏰ Will expire in: 48 hours');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+
+    res.json({
+      success: true,
+      fileUri: userStorage.fileUri,
+      fileName: req.file.originalname,
+      expiresIn: '48 hours',
+    });
+
+  } catch (error) {
+    console.error('❌ Upload error:', error);
+    
+    // Clean up local file on error
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+
+    res.status(500).json({ 
+      error: 'Failed to upload PDF',
+      details: error.message 
+    });
+  }
+});
+
+// ============================================================================
+// DELETE USER PDF ENDPOINT (Manual delete)
+// ============================================================================
+app.delete('/delete-user-pdf', async (req, res) => {
+  try {
+    await deleteUserPDF();
+    res.json({ success: true, message: 'User PDF deleted successfully' });
+  } catch (error) {
+    console.error('❌ Delete error:', error);
+    res.status(500).json({ 
+      error: 'Failed to delete user PDF',
+      details: error.message 
+    });
+  }
+});
+
+// ============================================================================
+// GET ACTIVE PDF INFO
+// ============================================================================
+app.get('/active-pdf', (req, res) => {
+  const userStorage = loadUserStorage();
+  const defaultStorage = loadStorage();
+
+  // If user PDF exists and is not expired, use it
+  if (userStorage.fileUri && userStorage.uploadedAt) {
+    const hoursPassed = (Date.now() - userStorage.uploadedAt) / (1000 * 60 * 60);
+    if (hoursPassed < 48) {
+      return res.json({
+        type: 'user',
+        fileUri: userStorage.fileUri,
+        fileName: userStorage.originalName,
+        uploadedAt: new Date(userStorage.uploadedAt).toISOString(),
+        expiresAt: new Date(userStorage.uploadedAt + 48 * 60 * 60 * 1000).toISOString(),
+      });
+    }
+  }
+
+  // Otherwise use default PDF
+  res.json({
+    type: 'default',
+    fileUri: defaultStorage.fileUri,
+    fileName: 'default.pdf',
+    uploadedAt: defaultStorage.uploadedAt ? new Date(defaultStorage.uploadedAt).toISOString() : null,
+  });
+});
+
+// ============================================================================
+// CHAT ENDPOINT: Uses user PDF if available, otherwise default PDF
 // ============================================================================
 app.post('/chat', async (req, res) => {
   const { message, model: modelKey } = req.body || {};
@@ -182,13 +424,32 @@ app.post('/chat', async (req, res) => {
   }
 
   const modelName = getModelName(modelKey);
-  const storage = loadStorage();
+  
+  // Determine which PDF to use
+  const userStorage = loadUserStorage();
+  const defaultStorage = loadStorage();
+  
+  let activeFileUri = null;
+  let pdfType = 'default';
 
-  // Check if default PDF is ready
-  if (!storage.fileUri) {
-    console.error('❌ Default PDF not initialized');
+  // Check if user PDF exists and is not expired
+  if (userStorage.fileUri && userStorage.uploadedAt) {
+    const hoursPassed = (Date.now() - userStorage.uploadedAt) / (1000 * 60 * 60);
+    if (hoursPassed < 48) {
+      activeFileUri = userStorage.fileUri;
+      pdfType = 'user';
+    }
+  }
+
+  // Fallback to default PDF
+  if (!activeFileUri) {
+    activeFileUri = defaultStorage.fileUri;
+  }
+
+  if (!activeFileUri) {
+    console.error('❌ No PDF available');
     return res.status(500).json({ 
-      error: 'Something went wrong while generating the answer.' 
+      error: 'No PDF document available. Please upload a PDF or wait for default PDF to load.' 
     });
   }
 
@@ -197,7 +458,8 @@ app.post('/chat', async (req, res) => {
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('📝 Message:', message.substring(0, 100) + (message.length > 100 ? '...' : ''));
   console.log('🤖 Model:', modelName);
-  console.log('📄 Using Default PDF:', storage.fileUri);
+  console.log('📄 PDF Type:', pdfType.toUpperCase());
+  console.log('📎 File URI:', activeFileUri);
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
   try {
@@ -233,7 +495,7 @@ Important:
             { text: structuredPrompt },
             {
               fileData: {
-                fileUri: storage.fileUri,
+                fileUri: activeFileUri,
                 mimeType: 'application/pdf',
               },
             },
@@ -262,11 +524,27 @@ Important:
 // HEALTH CHECK ENDPOINT
 // ============================================================================
 app.get('/health', (req, res) => {
-  const storage = loadStorage();
+  const defaultStorage = loadStorage();
+  const userStorage = loadUserStorage();
+  
+  let userPdfStatus = 'none';
+  if (userStorage.fileUri) {
+    const hoursPassed = (Date.now() - userStorage.uploadedAt) / (1000 * 60 * 60);
+    userPdfStatus = hoursPassed < 48 ? 'active' : 'expired';
+  }
+
   res.json({
     status: 'ok',
-    defaultPdfLoaded: !!storage.fileUri,
-    lastUploadedAt: storage.uploadedAt ? new Date(storage.uploadedAt).toISOString() : null,
+    defaultPdf: {
+      loaded: !!defaultStorage.fileUri,
+      uploadedAt: defaultStorage.uploadedAt ? new Date(defaultStorage.uploadedAt).toISOString() : null,
+    },
+    userPdf: {
+      status: userPdfStatus,
+      fileName: userStorage.originalName || null,
+      uploadedAt: userStorage.uploadedAt ? new Date(userStorage.uploadedAt).toISOString() : null,
+      expiresAt: userStorage.uploadedAt ? new Date(userStorage.uploadedAt + 48 * 60 * 60 * 1000).toISOString() : null,
+    },
   });
 });
 

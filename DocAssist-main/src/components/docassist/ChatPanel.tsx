@@ -460,7 +460,17 @@ export function ChatPanel() {
                 </ul>
                 <p className="text-sm text-chat-subtitle mt-1 font-medium">Recommendation: Wait for the file processing window to complete before querying newly uploaded or updated documents.</p>
               </div>
-
+              <div>
+                <h3 className="text-lg font-semibold mb-3 text-chat-title">PDF Usage Rules</h3>
+                <ul className="text-sm text-chat-subtitle space-y-1">
+                  <li>• Maximum supported file size: 50MB</li>
+                  <li>• Only PDF format is allowed (no images, no Word files)</li>
+                  <li>• Each upload generates a new File API URI automatically</li>
+                  <li>• Old fileUris are not reused for new documents</li>
+                  <li>• Make sure the PDF is not password-protected or corrupted</li>
+                  <li>• Upload times may vary depending on your internet speed</li>
+                </ul>
+              </div>    
               <div>
                 <h3 className="text-lg font-semibold mb-3 text-chat-title">How AI Responses Work</h3>
                 <ul className="text-sm text-chat-subtitle space-y-1">
